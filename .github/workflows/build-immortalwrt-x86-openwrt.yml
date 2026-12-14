@@ -162,6 +162,13 @@ jobs:
     - name: Remove old Releases
       if: env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
-        gh release list --limit 100 | awk 'NR > 6 {print $1}' | xargs -r -n 1 gh release delete -y --cleanup-tag
+        # 仅保留最新的 6 个 Release，超出的按 tag 中的时间从最旧的开始删除
+        # 注意：不能按 createdAt 排序，本仓库所有 Release 的 createdAt 相同，排序不稳定
+        old_tags=$(gh release list --limit 500 --json tagName \
+          --jq 'sort_by(.tagName) | reverse | .[6:] | reverse | .[].tagName')
+        for tag in $old_tags; do
+          echo "Deleting old release: $tag"
+          gh release delete "$tag" -y --cleanup-tag
+        done
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
